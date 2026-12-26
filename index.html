@@ -136,6 +136,7 @@ p{margin:0}img{display:block;max-width:100%}a{color:var(--cobalto)}
 .guia label{font-weight:700;font-size:15px;display:grid;gap:4px}
 .guia input{font:400 16px/1.3 "Nunito Sans",system-ui,sans-serif;color:var(--tinta);height:46px;padding:0 12px;border:1px solid #7C8BAE;border-radius:10px;width:100%;background:#fff}
 .nota{font-size:14px;color:var(--texto2);line-height:1.4}
+.campo .ayuda{font-size:14px;line-height:1.4;color:var(--texto2);margin:6px 0 0}.campo .error{font-size:15px;line-height:1.4;font-weight:700;color:#B42318;margin:6px 0 0}.guia input[aria-invalid=true]{border:2px solid #B42318}.guia input.bien{border:2px solid #12805C}.usar{margin-top:8px;min-height:44px;padding:8px 14px;border:1px solid var(--cobalto);border-radius:10px;background:#fff;color:var(--cobalto);font:700 16px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 .vaciar{background:none;border:0;padding:10px;font:700 15px "Nunito Sans",system-ui,sans-serif;color:var(--cobalto);text-decoration:underline;cursor:pointer;justify-self:center}
 .barra{display:none}
 @media(max-width:1000px){.prod .in{grid-template-columns:minmax(0,1fr)}.guia{position:static;scroll-margin-top:84px}.guia ul{max-height:none}
@@ -154,6 +155,13 @@ p{margin:0}img{display:block;max-width:100%}a{color:var(--cobalto)}
 <div class="c">
 <p id="vacio">Todavía no has agregado nada. Usa los botones + de cada producto y la lista se arma aquí.</p>
 <ul id="lineas" aria-live="polite" hidden></ul>
+<div class="campo"><label for="rif">RIF (obligatorio)<input id="rif" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="J123456784" aria-describedby="rif-ayuda rif-error"></label>
+<p id="rif-ayuda" class="ayuda">La letra y los 9 números, sin guiones. Empresa: J123456784. Persona natural: V, cédula y último número del RIF, como V123456781.</p>
+<p id="rif-error" class="error" role="alert" hidden></p><button type="button" id="rif-usar" class="usar" hidden></button></div>
+<div class="campo"><label for="tel">Teléfono de contacto (obligatorio)<input id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="22" placeholder="+58 424-1234567" aria-describedby="tel-error"></label>
+<p id="tel-error" class="error" role="alert" hidden></p><button type="button" id="tel-usar" class="usar" hidden></button></div>
+<div class="campo"><label for="correo">Correo electrónico (obligatorio)<input id="correo" type="email" inputmode="email" autocomplete="email" spellcheck="false" maxlength="120" placeholder="compras@tunegocio.com" aria-describedby="correo-error"></label>
+<p id="correo-error" class="error" role="alert" hidden></p><button type="button" id="correo-usar" class="usar" hidden></button></div>
 <label for="negocio">Nombre de tu negocio<input id="negocio" autocomplete="organization"></label>
 <label for="zona">Municipio o sector<input id="zona" autocomplete="address-level2"></label>
 <a class="btn" id="enviar" href="https://wa.me/584246781317">Escribir por WhatsApp</a>
@@ -232,6 +240,34 @@ const P=[
 {id:'CH0204',g:'sabores',t:'Vainillitas',f:'vainillitas',u:'Bolsa',us:'bolsas',n:6,b:24,s:'Vainilla'}];
 const TEL='584246781317',$=i=>document.getElementById(i),K='lago-pedido';
 let q={};
+// RIF: letra + 8 números + dígito verificador del SENIAT.
+const digito=(l,n)=>{const w=[3,2,7,6,5,4,3,2],t=4*{V:1,E:2,J:3,C:3,P:4,G:5}[l]+w.reduce((a,x,i)=>a+x*n[i],0),d=11-t%11;return d>9?0:d};
+const limpia=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,'');
+function revisa(v){
+ if(!v)return{e:'Escribe tu RIF para enviar el pedido.'};
+ if(!/^[VEJGPC]/.test(v))return{e:'El RIF empieza por una letra: J, V, E, G, P o C.'};
+ if(!/^[A-Z]\d*$/.test(v))return{e:'Después de la letra van solo números.'};
+ const l=v[0],n=v.slice(1);
+ if(n.length===9)return +n[8]===digito(l,n)?{ok:v}:{e:'Este RIF no es válido. Revisa los números.'};
+ if(n.length>9)return{e:'Sobran números: van 9 después de la letra.'};
+ if('VE'.includes(l)&&n.length>=6){const c=n.padStart(8,'0');return{e:'Falta el último número del RIF.',s:l+c+digito(l,c)}}
+ return{e:`Faltan números: van 9 después de la letra y hay ${n.length}.`}}
+const TIPEO={'gmial.com':'gmail.com','gmai.com':'gmail.com','gamil.com':'gmail.com','gmail.co':'gmail.com','gmail.con':'gmail.com','gmal.com':'gmail.com','hotmial.com':'hotmail.com','hotmal.com':'hotmail.com','hotmail.con':'hotmail.com','outlok.com':'outlook.com','outlook.con':'outlook.com','yaho.com':'yahoo.com','yahoo.con':'yahoo.com'};
+function revisaCorreo(v){
+ v=v.trim();if(!v)return{e:'Escribe tu correo para enviar el pedido.'};
+ if(!/^[A-Za-z0-9_%+-]+(\.[A-Za-z0-9_%+-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/.test(v))return{e:'Debes ingresar un correo válido, como compras@tunegocio.com.'};
+ const [u,d]=v.split('@'),b=TIPEO[d.toLowerCase()];
+ return b?{e:'Debes ingresar un correo válido. Revisa lo que va después de la @.',s:u+'@'+b,t:'Usar '}:{ok:v}}
+// Teléfono de Venezuela; queda como lo guarda Odoo: +58 424-1234567.
+function revisaTel(v){
+ if(!v.trim())return{e:'Escribe un teléfono de contacto para enviar el pedido.'};
+ if(/[^\d\s()+.-]/.test(v))return{e:'Debes ingresar un teléfono válido, solo con números.'};
+ let n=v.replace(/\D/g,'').replace(/^00/,'');if(n.length>10&&n.startsWith('58'))n=n.slice(2);n=n.replace(/^0/,'');
+ if(n.length!==10)return{e:'Debes ingresar un teléfono válido: el código y 7 números, como 0424-1234567.'};
+ if(!/^(4(12|14|16|22|24|26)|2\d\d)/.test(n))return{e:`Debes ingresar un teléfono válido. Revisa el código 0${n.slice(0,3)}.`};
+ return{ok:`+58 ${n.slice(0,3)}-${n.slice(3)}`}}
+const CAMPOS={rif:()=>revisa($('rif').value),tel:()=>revisaTel($('tel').value),correo:()=>revisaCorreo($('correo').value)};
+const avisa=(c,x)=>{const i=$(c),u=$(c+'-usar'),e=$(c+'-error');i.classList.toggle('bien',!!x.ok);if(x.e)i.setAttribute('aria-invalid','true');else i.removeAttribute('aria-invalid');e.hidden=!x.e;e.textContent=x.e||'';u.hidden=!x.s;if(x.s){u.textContent=(x.t||'Si esa es tu cédula, usar ')+x.s;u.dataset.v=x.s}};
 try{const s=JSON.parse(localStorage.getItem(K)||'{}');for(const k in s.q||{})if(P.some(p=>k===p.id+'u'||k===p.id+'b')&&s.q[k]>0)q[k]=Math.min(999,s.q[k]|0);$('negocio').value=s.n||'';$('zona').value=s.z||''}catch(e){}
 const fila=(p,k,t,m)=>`<div class="fila" data-k="${p.id+k}"><span>${t}${m?`<small>${m}</small>`:''}</span><span class="paso"><button type="button" data-d="-1" aria-label="Quitar ${t.toLowerCase()} de ${p.t}">−</button><output>0</output><button type="button" data-d="1" aria-label="Agregar ${t.toLowerCase()} de ${p.t}">+</button></span></div>`;
 for(const g of['clasicas','sabores'])$(g).innerHTML=P.filter(p=>p.g===g).map(p=>`<li${p.gr?' class="gr"':''}><div class="foto"><img src="img/${p.f}.webp" alt="${p.u} de ${p.s?p.t:'Chocochitas'}" loading="lazy"></div><div><div class="t"><h4>${p.t}</h4><p>${p.d||(p.s?p.s+', ':'')+p.n+' paquetes de 32&nbsp;g'}</p></div>${fila(p,'u',p.u,'')}${fila(p,'b','Bulto',p.b+' '+p.us)}</div></li>`).join('');
@@ -242,16 +278,21 @@ function pinta(){
   if(q[p.id+'u'])L.push([q[p.id+'u'],q[p.id+'u']>1?p.us:p.u.toLowerCase(),nombre(p),''])}
  document.querySelectorAll('.fila').forEach(f=>{const v=q[f.dataset.k]||0;f.querySelector('output').textContent=v;f.classList.toggle('on',v>0)});
  $('lineas').innerHTML=L.map(l=>`<li><span>${l[2]}</span><b>${l[0]} ${l[1]}</b></li>`).join('');
- const hay=L.length>0;$('lineas').hidden=!hay;$('vacio').hidden=hay;$('vaciar').hidden=!hay;$('barra').hidden=!hay;
+ const hay=L.length>0,rif=CAMPOS.rif().ok,tel=CAMPOS.tel().ok,correo=CAMPOS.correo().ok;$('lineas').hidden=!hay;$('vacio').hidden=hay;$('vaciar').hidden=!hay;$('barra').hidden=!hay;
  $('barra').textContent=`Ver pedido (${L.length} ${L.length>1?'productos':'producto'})`;
  const n=$('negocio').value.trim(),z=$('zona').value.trim();
  const quien=(n?` Soy de ${n}`:'')+(z?(n?`, en ${z}`:` Estoy en ${z}`):'')+(n||z?'.':'');
- const m=hay?`Hola, Lago.${quien} Quiero cotizar este pedido:\n\n${L.map(l=>`- ${l[0]} ${l[1]} de ${l[2]}${l[3]?` (${l[3]})`:''}`).join('\n')}`:`Hola, Lago.${quien} Quiero información sobre Chocochitas.`;
+ const m=hay?`Hola, Lago.${quien} Quiero cotizar este pedido:\n${rif?`RIF: ${rif}\n`:''}${tel?`Teléfono: ${tel}\n`:''}${correo?`Correo: ${correo}\n`:''}\n${L.map(l=>`- ${l[0]} ${l[1]} de ${l[2]}${l[3]?` (${l[3]})`:''}`).join('\n')}`:`Hola, Lago.${quien} Quiero información sobre Chocochitas.`;
  $('enviar').href=`https://wa.me/${TEL}?text=${encodeURIComponent(m)}`;$('enviar').textContent=hay?'Enviar pedido por WhatsApp':'Escribir por WhatsApp';
  try{localStorage.setItem(K,JSON.stringify({q,n:$('negocio').value,z:$('zona').value}))}catch(e){}
 }
 $('productos').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const k=b.closest('.fila').dataset.k;q[k]=Math.max(0,Math.min(999,(q[k]||0)+ +b.dataset.d));pinta()});
 $('vaciar').addEventListener('click',()=>{q={};pinta()});
+for(const c in CAMPOS){
+ $(c).addEventListener('input',()=>{if(c==='rif'){const v=limpia($(c).value);if($(c).value!==v)$(c).value=v}const x=CAMPOS[c]();avisa(c,x.ok?x:{});pinta()});
+ $(c).addEventListener('blur',()=>setTimeout(()=>{if(!$(c).value)return;const x=CAMPOS[c]();if(c==='tel'&&x.ok)$(c).value=x.ok;avisa(c,x)},200));
+ $(c+'-usar').addEventListener('click',()=>{$(c).value=$(c+'-usar').dataset.v;avisa(c,CAMPOS[c]());pinta()})}
+$('enviar').addEventListener('click',e=>{if(!Object.values(q).some(v=>v>0))return;let mal='';for(const c in CAMPOS){const x=CAMPOS[c]();avisa(c,x);if(!x.ok)mal=mal||c}if(mal){e.preventDefault();$(mal).focus()}});
 for(const i of['negocio','zona'])$(i).addEventListener('input',pinta);
 new IntersectionObserver(([x])=>$('barra').style.visibility=x.isIntersecting?'hidden':'').observe($('pedido'));
 pinta();
