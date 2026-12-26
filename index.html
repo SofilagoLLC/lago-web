@@ -138,6 +138,10 @@ p{margin:0}img{display:block;max-width:100%}a{color:var(--cobalto)}
 .nota{font-size:14px;color:var(--texto2);line-height:1.4}
 .campo .ayuda{font-size:14px;line-height:1.4;color:var(--texto2);margin:6px 0 0}.campo .error{font-size:15px;line-height:1.4;font-weight:700;color:#B42318;margin:6px 0 0}.guia input[aria-invalid=true]{border:2px solid #B42318}.guia input.bien{border:2px solid #12805C}.usar{margin-top:8px;min-height:44px;padding:8px 14px;border:1px solid var(--cobalto);border-radius:10px;background:#fff;color:var(--cobalto);font:700 16px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 .vaciar{background:none;border:0;padding:10px;font:700 15px "Nunito Sans",system-ui,sans-serif;color:var(--cobalto);text-decoration:underline;cursor:pointer;justify-self:center}
+.hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.btn[hidden]{display:none}.btn[disabled]{opacity:.65;cursor:progress}.btn.sec{background:#fff;color:var(--cobalto);border:1px solid var(--cobalto)}.btn.sec:hover{background:#EEF6FF}
+.fallo{font-size:15px;line-height:1.4;font-weight:700;color:#B42318;margin:0}
+#listo[hidden]{display:none}#listo h4{font-size:24px;margin:0}#listo p{margin:0;overflow-wrap:anywhere}#listo:focus{outline:0}
 .barra{display:none}
 @media(max-width:1000px){.prod .in{grid-template-columns:minmax(0,1fr)}.guia{position:static;scroll-margin-top:84px}.guia ul{max-height:none}
 .barra:not([hidden]){display:flex;position:fixed;inset:auto 12px 12px;z-index:6;box-shadow:0 0 0 4px #fff}}
@@ -164,9 +168,18 @@ p{margin:0}img{display:block;max-width:100%}a{color:var(--cobalto)}
 <p id="correo-error" class="error" role="alert" hidden></p><button type="button" id="correo-usar" class="usar" hidden></button></div>
 <label for="negocio">Nombre de tu negocio<input id="negocio" autocomplete="organization"></label>
 <label for="zona">Municipio o sector<input id="zona" autocomplete="address-level2"></label>
+<label class="hp" aria-hidden="true">Sitio web<input id="sitio" tabindex="-1" autocomplete="off"></label>
+<button class="btn" id="mandar" type="button" hidden>Enviar pedido</button>
+<p id="fallo" class="fallo" role="alert" hidden></p>
 <a class="btn" id="enviar" href="https://wa.me/584246781317">Escribir por WhatsApp</a>
 <p class="nota">Te respondemos con precios y disponibilidad. Enviar la lista no te compromete a comprar.</p>
 <button class="vaciar" id="vaciar" type="button" hidden>Vaciar pedido</button>
+</div>
+<div class="c" id="listo" tabindex="-1" hidden>
+<h4>Recibimos tu pedido</h4>
+<p>Número <b id="numero"></b></p>
+<p>Lo revisamos y te enviamos la cotización con los precios a <b id="acorreo"></b>. Si falta algo, te escribimos o te llamamos.</p>
+<button class="btn" id="otro" type="button">Hacer otro pedido</button>
 </div></aside>
 </div></section>
 <a class="btn am barra" id="barra" href="#pedido" hidden>Ver pedido</a>
@@ -238,8 +251,9 @@ const P=[
 {id:'CH0202',g:'sabores',t:'Especitas',f:'especitas',u:'Bolsa',us:'bolsas',n:6,b:24,s:'Especias'},
 {id:'CH0203',g:'sabores',t:'Guayabitas',f:'guayabitas',u:'Bolsa',us:'bolsas',n:6,b:24,s:'Guayaba'},
 {id:'CH0204',g:'sabores',t:'Vainillitas',f:'vainillitas',u:'Bolsa',us:'bolsas',n:6,b:24,s:'Vainilla'}];
-const TEL='584246781317',$=i=>document.getElementById(i),K='lago-pedido';
-let q={};
+const ODOO='https://sofilagollc-odoo.odoo.com/lago/pedido-web',TEL='584246781317',$=i=>document.getElementById(i),K='lago-pedido';
+let q={},ficha='',enviando=false;
+const nueva=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 // RIF: letra + 8 números + dígito verificador del SENIAT.
 const digito=(l,n)=>{const w=[3,2,7,6,5,4,3,2],t=4*{V:1,E:2,J:3,C:3,P:4,G:5}[l]+w.reduce((a,x,i)=>a+x*n[i],0),d=11-t%11;return d>9?0:d};
 const limpia=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -283,7 +297,7 @@ function pinta(){
  const n=$('negocio').value.trim(),z=$('zona').value.trim();
  const quien=(n?` Soy de ${n}`:'')+(z?(n?`, en ${z}`:` Estoy en ${z}`):'')+(n||z?'.':'');
  const m=hay?`Hola, Lago.${quien} Quiero cotizar este pedido:\n${rif?`RIF: ${rif}\n`:''}${tel?`Teléfono: ${tel}\n`:''}${correo?`Correo: ${correo}\n`:''}\n${L.map(l=>`- ${l[0]} ${l[1]} de ${l[2]}${l[3]?` (${l[3]})`:''}`).join('\n')}`:`Hola, Lago.${quien} Quiero información sobre Chocochitas.`;
- $('enviar').href=`https://wa.me/${TEL}?text=${encodeURIComponent(m)}`;$('enviar').textContent=hay?'Enviar pedido por WhatsApp':'Escribir por WhatsApp';
+ $('enviar').href=`https://wa.me/${TEL}?text=${encodeURIComponent(m)}`;$('enviar').textContent=hay?'Enviarlo por WhatsApp':'Escribir por WhatsApp';$('enviar').classList.toggle('sec',hay);$('mandar').hidden=!hay;
  try{localStorage.setItem(K,JSON.stringify({q,n:$('negocio').value,z:$('zona').value}))}catch(e){}
 }
 $('productos').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const k=b.closest('.fila').dataset.k;q[k]=Math.max(0,Math.min(999,(q[k]||0)+ +b.dataset.d));pinta()});
@@ -292,7 +306,24 @@ for(const c in CAMPOS){
  $(c).addEventListener('input',()=>{if(c==='rif'){const v=limpia($(c).value);if($(c).value!==v)$(c).value=v}const x=CAMPOS[c]();avisa(c,x.ok?x:{});pinta()});
  $(c).addEventListener('blur',()=>setTimeout(()=>{if(!$(c).value)return;const x=CAMPOS[c]();if(c==='tel'&&x.ok)$(c).value=x.ok;avisa(c,x)},200));
  $(c+'-usar').addEventListener('click',()=>{$(c).value=$(c+'-usar').dataset.v;avisa(c,CAMPOS[c]());pinta()})}
-$('enviar').addEventListener('click',e=>{if(!Object.values(q).some(v=>v>0))return;let mal='';for(const c in CAMPOS){const x=CAMPOS[c]();avisa(c,x);if(!x.ok)mal=mal||c}if(mal){e.preventDefault();$(mal).focus()}});
+const completo=()=>{let mal='';for(const c in CAMPOS){const x=CAMPOS[c]();avisa(c,x);if(!x.ok)mal=mal||c}if(mal)$(mal).focus();return!mal};
+$('enviar').addEventListener('click',e=>{if(Object.values(q).some(v=>v>0)&&!completo())e.preventDefault()});
+// Envía el pedido a Odoo, que crea la cotización en borrador. Si Odoo no responde, queda WhatsApp.
+const FALLO={rif:'Revisa el RIF y vuelve a enviar.',telefono:'Revisa el teléfono y vuelve a enviar.',correo:'Revisa el correo y vuelve a enviar.',limite:'Ya recibimos varios pedidos tuyos. Para otro más, envíalo por WhatsApp.'};
+let ultimo='';
+$('mandar').addEventListener('click',async()=>{
+ if(enviando||!completo())return;
+ const lineas=[];for(const p of P)for(const[k,tipo]of[['b','bulto'],['u','unidad']])if(q[p.id+k]>0)lineas.push({codigo:p.id,tipo,cantidad:q[p.id+k]});
+ const d={rif:CAMPOS.rif().ok,telefono:CAMPOS.tel().ok,correo:CAMPOS.correo().ok,negocio:$('negocio').value.trim(),zona:$('zona').value.trim(),sitio:$('sitio').value,lineas};
+ const h=JSON.stringify(d);if(h!==ultimo){ultimo=h;ficha=nueva()}d.token=ficha;
+ enviando=true;$('mandar').disabled=true;$('mandar').textContent='Enviando…';$('fallo').hidden=true;
+ const corte=new AbortController(),reloj=setTimeout(()=>corte.abort(),25000);let x={};
+ try{x=await(await fetch(ODOO,{method:'POST',body:new URLSearchParams({pedido:JSON.stringify(d)}),signal:corte.signal})).json()}catch(e){}
+ clearTimeout(reloj);enviando=false;$('mandar').disabled=false;$('mandar').textContent='Enviar pedido';
+ if(!x.ok){$('fallo').textContent=FALLO[x.error]||'No pudimos registrar el pedido. Tu lista sigue aquí: inténtalo otra vez o envíala por WhatsApp.';$('fallo').hidden=false;return}
+ $('numero').textContent=x.numero;$('acorreo').textContent=d.correo;q={};ultimo='';pinta();
+ $('listo').previousElementSibling.hidden=true;$('listo').hidden=false;$('listo').focus({preventScroll:true});$('pedido').scrollIntoView({block:'start'})});
+$('otro').addEventListener('click',()=>{$('listo').hidden=true;$('listo').previousElementSibling.hidden=false;$('productos').scrollIntoView()});
 for(const i of['negocio','zona'])$(i).addEventListener('input',pinta);
 new IntersectionObserver(([x])=>$('barra').style.visibility=x.isIntersecting?'hidden':'').observe($('pedido'));
 pinta();
